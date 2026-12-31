@@ -88,7 +88,53 @@ There is no `type` field for books. The optional `author` must contain non-empty
 2. In **Settings → Pages → Build and deployment → Source**, choose **GitHub Actions**.
 3. The **Validate and deploy Watchlist** workflow validates the data, runs unit and browser tests, builds the site, and deploys `dist/` through the `github-pages` environment. If the first run happened before configuring Pages, rerun it from the Actions tab.
 
-The directly linkable addresses for this repository are [watchlist](https://humpherson.github.io/watchlist/) and [readinglist](https://humpherson.github.io/watchlist/readinglist/). The build emits `dist/index.html` and `dist/readinglist/index.html`, so nested routes load and refresh without a client-side routing fallback. Relative assets and navigation also support a custom domain. The deployment job reports the actual URL. Pushes to `main` and manual runs on `main` deploy automatically; pull requests are checked without deploying. No personal access token is needed.
+The live addresses are [watchlist](https://whatson.objetd.co.uk/) and [readinglist](https://whatson.objetd.co.uk/readinglist/). The build emits `dist/index.html` and `dist/readinglist/index.html`, so nested routes load and refresh without a client-side routing fallback. Relative assets and navigation also support a GitHub Pages project subpath. The deployment job reports the actual URL. Pushes to `main` and manual runs on `main` deploy automatically; pull requests are checked without deploying. No personal access token is needed.
+
+## Social share images
+
+Each route includes static Open Graph and large-image social card metadata pointing to its own 1200×630 PNG:
+
+- `src/social/watchlist.png`: green play-and-orbits logo, watchlist wordmark, and Films & TV.
+- `src/social/readinglist.png`: red book-and-orbits logo, readinglist wordmark, and Books.
+
+The build copies these checked-in images to `dist/social/`. Canonical page and image URLs use `https://whatson.objetd.co.uk/`, configured through `SITE_URL` in `src/watchlist.mjs`. Both routes expose the metadata without JavaScript. Social image URLs carry the collection's brand asset version.
+
+To regenerate the cards after editing the logos or branding:
+
+```sh
+npx playwright install chromium
+npm run generate:social
+npm run build
+```
+
+The generator renders the existing SVG logos with the app's CSS palette and system font. Commit the regenerated PNGs along with any source changes. Normal builds copy the images without launching a browser.
+
+## App icons and home-screen branding
+
+Each list has a matching icon set generated from its SVG logo in `src/icons/watchlist/` or `src/icons/readinglist/`:
+
+| Platform or use | Assets |
+| --- | --- |
+| Browser favicons | SVG plus 16, 24, 32, 48 and 64px PNGs, and a multi-resolution ICO containing all five sizes. |
+| Apple home screen | Opaque square PNGs at 152, 167 and 180px, with explicit size links. |
+| Android and other manifest users | Opaque 192 and 512px app icons, plus separate padded maskable icons at both sizes. |
+| Safari pinned tabs | A transparent, black-only SVG with a 16×16 viewBox and a brand-specific tint. |
+| Windows tiles | Opaque 70, 144, 150 and 310px square tiles, plus a 310×150px wide tile. |
+
+Both page heads include application names, Apple launch metadata, tile metadata, and links to their own `site.webmanifest` and `browserconfig.xml`. The build also places `favicon.ico` and `apple-touch-icon.png` beside each page as conventional fallback assets.
+
+The manifests use distinct, stable app identities (`/watchlist/` and `/readinglist/`, resolved from the site origin). Watchlist launches at the app root and readinglist at `/readinglist/` beneath it. Both scopes include the whole application so the collection tabs remain available. Launch URLs, manifests and icon paths work on the custom domain and under a GitHub Pages project subpath.
+
+To regenerate all brand images after changing the SVG logos or palette:
+
+```sh
+npx playwright install chromium
+npm run generate:icons
+npm run generate:social
+npm run build
+```
+
+Commit the generated assets. The build computes a separate 12-character content hash for each collection's icon set, SVG logo, social image, manifest, tile configuration and brand metadata. It exposes that value as `brand-asset-version` and adds it to favicon, touch-icon, pinned-tab, manifest, tile and social image URLs. Manifest IDs and start URLs stay stable across artwork updates. Ordinary builds require no image generation or browser launch.
 
 ## Checks
 
@@ -98,4 +144,4 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Browser tests build and serve both routes under `/watchlist/` and run with desktop and mobile Chromium profiles. They cover direct readinglist links and refreshes, tab navigation with and without JavaScript, branding, author search, status filters, empty results, keyboard access, narrow screens, bottom navigation, metadata alignment, month sorting, blank/zero/half-star ratings, safe titles and authors, and asset loading. On Linux, use `npx playwright install --with-deps chromium` if system libraries are missing. `npm run check` runs all checks once browsers are installed. If another preview is using the default port, run `PORT=4174 npm run test:e2e`.
+Browser tests build and serve both routes and run with desktop and mobile Chromium profiles. They cover direct readinglist links and refreshes, tab navigation with and without JavaScript, branding, author search, status filters, empty results, keyboard access, narrow screens, bottom navigation, metadata alignment, month sorting, blank/zero/half-star ratings, safe titles and authors, and asset loading. App-icon checks verify root and project-subpath URLs, metadata versions, manifest launch identities and scopes, image dimensions, opaque install icons, Android maskable safe areas, ICO frames, monochrome Safari icons, and Windows tile resources. On Linux, use `npx playwright install --with-deps chromium` if system libraries are missing. `npm run check` runs all checks once browsers are installed. If another preview is using the default port, run `PORT=4174 npm run test:e2e`.

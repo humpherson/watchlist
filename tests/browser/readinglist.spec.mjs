@@ -44,7 +44,7 @@ test('direct readinglist links, redirects and refreshes load generated books and
     if (book.rating === null) await expect(row.locator('.entry-rating')).toBeEmpty();
     else await expect(row.getByRole('img', { name: `${book.rating} out of 5 stars`, exact: true })).toBeVisible();
   }
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '../readinglist-favicon.svg');
+  await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute('href', /\.\.\/readinglist-favicon\.svg\?v=[a-f0-9]{12}$/);
   await expect(page.getByRole('status')).toHaveText(`Showing ${productionBooks.length} of ${productionBooks.length} books`);
   await page.reload();
   await expect(visible(page)).toHaveCount(productionBooks.length);

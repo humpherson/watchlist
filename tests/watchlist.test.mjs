@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validateEntries, renderPage, renderRating, MONTHS } from '../src/watchlist.mjs';
+import { validateEntries, renderPage, renderRating, renderManifest, renderBrowserConfig, MONTHS } from '../src/watchlist.mjs';
+import { getBrandVersion } from '../src/brand-assets.mjs';
 import { build } from '../scripts/build.mjs';
 
 const entry = (overrides = {}) => ({ title: 'Example S1', type: 'tv', status: 'towatch', month: 1, ...overrides });
@@ -130,7 +131,7 @@ test('readinglist sorts books, safely renders authors, and emits route-specific 
   assert.match(html, /<title>Readinglist — Books<\/title>/);
   assert.match(html, /href="\.\.\/styles.css"/);
   assert.match(html, /src="\.\.\/app.js"/);
-  assert.match(html, /href="\.\.\/readinglist-favicon.svg"/);
+  assert.match(html, /href="\.\.\/readinglist-favicon.svg\?v=dev"/);
   assert.match(html, /href="\.\.\/">watchlist<\/a>/);
   assert.match(html, /href="\.\.\/readinglist\/" aria-current="page">readinglist<\/a>/);
   assert.match(html, /Showing 3 of 3 books/);
@@ -140,6 +141,74 @@ test('readinglist sorts books, safely renders authors, and emits route-specific 
   const empty = renderPage([], 'readinglist');
   assert.match(empty, /Showing 0 of 0 books/);
   assert.match(empty, /class="empty-state">/);
+});
+
+test('each route includes its own absolute canonical URL and social share metadata', () => {
+  for (const [collection, pageUrl, title] of [
+    ['watchlist', 'https://whatson.objetd.co.uk/', 'Watchlist — Films &amp; TV'],
+    ['readinglist', 'https://whatson.objetd.co.uk/readinglist/', 'Readinglist — Books'],
+  ]) {
+    const html = renderPage([], collection);
+    const imageUrl = `https://whatson.objetd.co.uk/social/${collection}.png?v=dev`;
+    assert.ok(html.includes(`<link rel="canonical" href="${pageUrl}">`));
+    assert.ok(html.includes(`<meta property="og:url" content="${pageUrl}">`));
+    assert.ok(html.includes(`<meta property="og:title" content="${title}">`));
+    assert.ok(html.includes(`<meta property="og:image" content="${imageUrl}">`));
+    assert.ok(html.includes(`<meta name="twitter:title" content="${title}">`));
+    assert.ok(html.includes(`<meta name="twitter:image" content="${imageUrl}">`));
+    assert.match(html, /<meta property="og:type" content="website">/);
+    assert.match(html, /<meta property="og:image:type" content="image\/png">/);
+    assert.match(html, /<meta property="og:image:width" content="1200">/);
+    assert.match(html, /<meta property="og:image:height" content="630">/);
+    assert.match(html, /<meta property="og:image:alt" content="[^"]+">/);
+    assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+    assert.match(html, /<meta name="twitter:image:alt" content="[^"]+">/);
+    assert.equal((html.match(/property="og:image"/g) ?? []).length, 1);
+  }
+});
+
+test('app manifests have distinct stable identities and launch routes with shared collection navigation scope', () => {
+  const base = 'https://example.com/project/';
+  for (const collection of ['watchlist', 'readinglist']) {
+    const manifestUrl = new URL(collection === 'readinglist' ? 'readinglist/site.webmanifest' : 'site.webmanifest', base);
+    const manifest = JSON.parse(renderManifest(collection, 'abc123def456'));
+    const expectedStart = collection === 'readinglist' ? base + 'readinglist/' : base;
+    const startUrl = new URL(manifest.start_url, manifestUrl);
+    assert.equal(new URL(manifest.id, startUrl.origin).href, `https://example.com/${collection}/`);
+    assert.equal(new URL(manifest.start_url, manifestUrl).href, expectedStart);
+    assert.equal(new URL(manifest.scope, manifestUrl).href, base);
+    assert.equal(manifest.name, collection);
+    assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.icons.length, 4);
+    assert.deepEqual(manifest.icons.map((icon) => [icon.sizes, icon.purpose]), [
+      ['192x192', 'any'], ['192x192', 'maskable'], ['512x512', 'any'], ['512x512', 'maskable'],
+    ]);
+    for (const icon of manifest.icons) {
+      const url = new URL(icon.src, manifestUrl);
+      assert.equal(url.search, '?v=abc123def456');
+      assert.ok(url.pathname.startsWith(`/project/icons/${collection}/`));
+      assert.equal(icon.type, 'image/png');
+    }
+    const xml = renderBrowserConfig(collection, 'abc123def456');
+    for (const size of ['70x70', '150x150', '310x150', '310x310']) assert.ok(xml.includes(`mstile-${size}.png?v=abc123def456`));
+    const html = renderPage([], collection, 'abc123def456');
+    assert.ok(html.includes(`<meta name="application-name" content="${collection}">`));
+    assert.ok(html.includes(`<meta name="apple-mobile-web-app-title" content="${collection}">`));
+    assert.ok(html.includes('name="brand-asset-version" content="abc123def456"'));
+    assert.ok(html.includes('rel="manifest" href="./site.webmanifest?v=abc123def456"'));
+    assert.ok(html.includes('name="msapplication-config" content="./browserconfig.xml?v=abc123def456"'));
+    assert.match(html, /rel="apple-touch-icon"[^>]+sizes="180x180"/);
+    assert.match(html, /rel="mask-icon"/);
+  }
+});
+
+test('brand versions are stable content hashes and differ between the two brands', async () => {
+  const watch = await getBrandVersion('watchlist');
+  const reading = await getBrandVersion('readinglist');
+  assert.match(watch, /^[a-f0-9]{12}$/);
+  assert.match(reading, /^[a-f0-9]{12}$/);
+  assert.notEqual(watch, reading);
+  assert.equal(await getBrandVersion('watchlist'), watch);
 });
 
 test('build creates both static routes and preserves existing output when either file is invalid', async () => {
@@ -163,6 +232,19 @@ test('build creates both static routes and preserves existing output when either
     assert.match(readingHtml, /<h3>Book fixture<\/h3>/);
     assert.match(readingHtml, /<p class="entry-author">A Writer<\/p>/);
     await readFile(join(outDir, 'readinglist-favicon.svg'));
+    for (const folder of [outDir, join(outDir, 'readinglist')]) {
+      await readFile(join(folder, 'favicon.ico'));
+      await readFile(join(folder, 'apple-touch-icon.png'));
+      await readFile(join(folder, 'browserconfig.xml'));
+      const manifest = JSON.parse(await readFile(join(folder, 'site.webmanifest'), 'utf8'));
+      assert.equal(manifest.icons.length, 4);
+    }
+    for (const collection of ['watchlist', 'readinglist']) {
+      const png = await readFile(join(outDir, 'social', `${collection}.png`));
+      assert.deepEqual(png.subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      assert.equal(png.readUInt32BE(16), 1200);
+      assert.equal(png.readUInt32BE(20), 630);
+    }
     await readFile(join(outDir, '.nojekyll'));
     await writeFile(dataPath, '{invalid');
     await assert.rejects(build(options), /Cannot read watchlist JSON/);
