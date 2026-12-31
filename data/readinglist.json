@@ -1,0 +1,10 @@
+[
+  { "title": "The Left Hand of Darkness", "author": "Ursula K. Le Guin", "status": "reading", "month": 1, "rating": 4.5 },
+  { "title": "Small Things Like These", "author": "Claire Keegan", "status": "read", "month": 2, "rating": 5 },
+  { "title": "Piranesi", "author": "Susanna Clarke", "status": "toread", "month": 3 },
+  { "title": "A Psalm for the Wild-Built", "author": "Becky Chambers", "status": "read", "month": 1, "rating": 4 },
+  { "title": "The Creative Act", "author": "Rick Rubin", "status": "reading", "month": 4 },
+  { "title": "The Remains of the Day", "author": "Kazuo Ishiguro", "status": "toread", "month": 5 },
+  { "title": "The Book of Disquiet", "author": "Fernando Pessoa", "status": "toread", "month": 8 },
+  { "title": "Braiding Sweetgrass", "author": "Robin Wall Kimmerer", "status": "toread", "month": 6 }
+]

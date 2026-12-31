@@ -1,0 +1,19 @@
+{
+  "name": "watchlist",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "File-powered film, TV and book collections.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && node scripts/serve.mjs",
+    "preview": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "playwright test",
+    "check": "npm test && npm run build && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0"
+  }
+}
